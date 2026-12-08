@@ -1,0 +1,10 @@
+{
+  "name": "쿠지 뽑기",
+  "short_name": "쿠지",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#140d2e",
+  "theme_color": "#140d2e",
+  "icons": [{ "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }]
+}
