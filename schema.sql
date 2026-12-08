@@ -412,7 +412,7 @@ begin
 end $$;
 
 -- ── 권한: 브라우저는 함수 다섯 개만 ──
-revoke all on function kj__nodel(), kj__ms(timestamptz), kj__sha(text), kj__ev(text), kj__used(uuid), kj__bump(text), kj__state(text, boolean), kj__events() from public;
+revoke all on function kj__nodel(), kj__ms(timestamptz), kj__sha(text), kj__ev(text), kj__used(uuid), kj__bump(text), kj__state(text, boolean), kj__events() from public, anon, authenticated;
 revoke all on function kj_pub(text, bigint), kj_img(uuid), kj_survey(text, jsonb), kj_draw(text, int, text, uuid), kj_admin(text, text, jsonb) from public;
 grant execute on function kj_pub(text, bigint), kj_img(uuid), kj_survey(text, jsonb), kj_draw(text, int, text, uuid), kj_admin(text, text, jsonb) to anon, authenticated;
 
