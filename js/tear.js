@@ -146,7 +146,14 @@ function innerTex(info) {
     }
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = abai ? '#111' : '#ff6a00'; g.font = `900 40px ${FONT}`; g.fillText('🎉 축하합니다! 🎉', w / 2, 102);
-    // 가운데는 메달(따로 그림)
+    // 가운데는 메달, 경품 이름은 nameTex(다 펼친 뒤에 나타남) — 펼치는 동안 미리 보이지 않게
+  });
+}
+
+// 경품 이름만 그린 투명 그림(안쪽 종이와 같은 크기·자리)
+function nameTex(info) {
+  return tex(1024, 654, (g, w, h) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#1b1530';
     let s = fitText(g, info.name || '', w - 170, 58, 900);
     g.font = `900 ${s}px ${FONT}`;
@@ -197,7 +204,6 @@ function flapInnerTex(info, img) {
       g.fillStyle = '#ff83ba'; rr(g, cx - 170, cy - 120, 340, 70, 14); g.fill();
       g.fillStyle = '#ffd34d'; g.fillRect(cx - 24, cy - 120, 48, 320);
       g.beginPath(); g.ellipse(cx - 62, cy - 140, 62, 34, -0.5, 0, Math.PI * 2); g.ellipse(cx + 62, cy - 140, 62, 34, 0.5, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 34px ${FONT}`; g.fillText(info.gradeText || '', cx, h - 54);
     }
   });
 }
@@ -301,6 +307,9 @@ export class TearScene {
     const medal = new THREE.Mesh(new THREE.CircleGeometry(0.62, 64), new THREE.MeshStandardMaterial({ map: medalTex(info.grade, info.tier === 'top'), roughness: 0.4, metalness: 0.15, transparent: true }));
     medal.position.set(0, 0.16, 0.006); medal.scale.setScalar(0.001);
     this.medal = medal;
+    const nameP = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: nameTex(info), transparent: true, opacity: 0, depthWrite: false }));
+    nameP.position.z = 0.005; nameP.visible = false;
+    this.nameP = nameP;
     // 덮개(접힌 종이) — 아래 가장자리를 축으로 펼쳐진다
     const pivot = new THREE.Group(); pivot.position.set(0, -H / 2, 0.014);
     const fg = new THREE.PlaneGeometry(W, H, 1, 24), bg = new THREE.PlaneGeometry(W, H, 1, 24);
@@ -317,7 +326,7 @@ export class TearScene {
     // 그림자처럼 받쳐 주는 판
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, H * 1.5), new THREE.MeshBasicMaterial({ map: glowTex('rgba(0,0,0,0.55)', 'rgba(0,0,0,0.25)'), transparent: true, depthWrite: false }));
     shadow.position.set(0.1, -0.15, -0.3);
-    const card = new THREE.Group(); card.add(shadow, back, base, medal, pivot, strip);
+    const card = new THREE.Group(); card.add(shadow, back, base, nameP, medal, pivot, strip);
     this.card = card;
     this.root.add(card); this.parts.push(card);
     this.applyStrip(0); this.applyFlap(0);
@@ -449,6 +458,8 @@ export class TearScene {
     sfx.pick();
     await this.tween(0.85, (k) => { m.scale.setScalar(Math.max(0.001, easeBack(k) * 1.0)); m.rotation.y = (1 - easeOut(k)) * Math.PI * 2; m.position.z = 0.006 + Math.sin(k * Math.PI) * 0.4; });
     m.rotation.y = 0; m.scale.setScalar(1); m.position.z = 0.006;
+    const n = this.nameP;
+    if (n) { n.visible = true; await this.tween(0.35, (k) => { n.material.opacity = k; n.position.y = -0.08 * (1 - k); }); n.material.opacity = 1; n.position.y = 0; }
     this.stage = 'done';
     this._revealed?.();
   }
