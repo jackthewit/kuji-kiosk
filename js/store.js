@@ -5,8 +5,11 @@ import { localRpc } from './local.js';
 // 이 컴퓨터에서 실서버를 보려면 localStorage 'kj:live' 를 '1' 로 둔다. 배포 주소에서 ?demo=1 을 붙이면 체험 모드.
 const HERE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const Q = new URLSearchParams(location.search);
-let forced = false; try { forced = localStorage.getItem('kj:live') === '1'; } catch { /* 저장이 막힌 브라우저 */ }
-export const LIVE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) && (!HERE || forced) && Q.get('demo') !== '1';
+let forced = false, off = false;
+try { forced = localStorage.getItem('kj:live') === '1'; off = localStorage.getItem('kj:mode') === 'off'; } catch { /* 저장이 막힌 브라우저 */ }
+// 오프라인 모드: 관리자 「행사 관리」에서 이 기기로 행사를 내려받은 뒤. 자료는 이 기기 안(kj:off)에서만 돈다.
+export const OFFLINE = off && Q.get('demo') !== '1';
+export const LIVE = !OFFLINE && !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) && (!HERE || forced) && Q.get('demo') !== '1';
 
 // 주소의 행사 코드(…?e=코드). 없으면 관리자가 정한 「기본 행사」.
 export const EV = (Q.get('e') || '').trim().toLowerCase();

@@ -1,5 +1,5 @@
 // 쿠지 관리자 페이지
-import { rpc, prizeImg, LIVE } from './store.js';
+import { rpc, prizeImg, LIVE, OFFLINE } from './store.js';
 import { DEFAULT_CFG, DEFAULT_PRIZES, cfgOf, gradeLabel } from './defaults.js';
 import { $, $$, esc, qrSvg, shrinkImage, fmtTime, downloadText, csvRow } from './util.js';
 
@@ -8,6 +8,8 @@ try { PW = sessionStorage.getItem('kj:pw') || ''; } catch { /* */ }
 let EVENTS = [], EV = '', D = null, rev = 0, tab = 'dash', showVoid = false;
 try { EV = localStorage.getItem('kj:adm-ev') || ''; tab = localStorage.getItem('kj:adm-tab') || 'dash'; } catch { /* */ }
 if (!LIVE) $('#demo').hidden = false;
+if (OFFLINE) { $('#demo').textContent = '오프라인 모드(이 아이패드에만 저장)'; $('#kioskLink').removeAttribute('target'); $('#kioskLink').textContent = '키오스크 화면으로 ←'; }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ── 공통 ──
 let tt = 0;
@@ -388,6 +390,77 @@ $('#tab-survey').addEventListener('click', (e) => {
 });
 
 // ── 행사 관리 ──
+// ── 오프라인 모드 ──
+// 인터넷이 될 때, 행사에 쓸 아이패드의 「홈 화면 앱」 안에서 누른다(홈 화면 앱과 사파리는 저장 공간이 따로다).
+// 앱 파일과 지금 행사(경품·사진·설정·뽑기 기록·비밀번호)를 이 기기에 저장하고, 그 뒤로는 서버 없이 이 기기 안에서만 돈다.
+function offlineCard() {
+  if (OFFLINE) return `<div class="card" style="margin-top:14px;max-width:640px"><h3>오프라인 모드 <span class="pill warn">켜짐</span></h3>
+    <p>이 아이패드는 지금 <b>인터넷 없이</b> 돌아가요. 뽑기 기록·만족도는 <b>이 아이패드 안에만</b> 저장돼요(서버로 보내지지 않음).</p>
+    <div class="row" style="margin-top:10px"><button class="btn" data-goon>온라인으로 되돌리기</button></div>
+    <p class="hint">되돌려도 이 아이패드의 오프라인 기록은 지워지지 않아요. 다시 「오프라인 모드로」를 누르면 그때 서버 자료로 새로 덮어써요.</p></div>`;
+  return `<div class="card" style="margin-top:14px;max-width:640px"><h3>오프라인 모드 <small>행사장에 인터넷이 없을 때</small></h3>
+    <p>지금 행사(<b>${esc(EV)}</b>)의 경품·사진·설정을 <b>이 기기</b>에 내려받아, 인터넷 없이 뽑기를 돌려요. <b>아이패드 한 대</b>로 할 때만 쓰세요.</p>
+    <ol class="hint" style="margin:8px 0 0 18px;line-height:1.7"><li>경품·수량·사진·미션을 다 정한 뒤</li><li>인터넷이 될 때, 행사에 쓸 아이패드의 <b>홈 화면 앱</b>에서 왼쪽 위 모서리를 6초 눌러 이 화면으로 와서</li><li>아래 버튼을 누르세요. 그 뒤로는 와이파이를 꺼도 돼요.</li></ol>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-gooff>이 기기를 오프라인 모드로</button></div>
+    <p class="hint">오프라인으로 바꾼 뒤 관리자 화면에서 고친 내용(경품 빼기 등)은 이 기기에만 적용돼요.</p></div>`;
+}
+const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t || '')))].map((x) => x.toString(16).padStart(2, '0')).join('');
+// 경품 사진을 작게(가로·세로 최대 max, JPEG) — 아이패드 저장 공간(약 5MB)에 맞추려고
+function squeeze(dataUrl, max = 480, q = 0.82) {
+  return new Promise((res) => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+      res(c.toDataURL('image/jpeg', q));
+    };
+    im.onerror = () => res(null);
+    im.src = dataUrl;
+  });
+}
+async function goOffline(btn) {
+  let old = null; try { old = JSON.parse(localStorage.getItem('kj:off') || 'null'); } catch { /* */ }
+  const oldN = old ? old.draws.filter((d) => !d.void).length : 0;
+  if (!confirm(`이 기기를 오프라인 모드로 바꿀까요?\n\n· 지금 행사의 경품·사진·설정을 이 기기에 내려받아요.\n· 그 뒤 뽑기 기록은 이 기기에만 저장되고 서버에는 안 올라가요.${oldN ? `\n\n⚠ 이 기기에 전에 오프라인으로 뽑은 기록 ${oldN}건이 있어요. 새로 내려받으면 그 기록은 사라져요.` : ''}`)) return;
+  btn.disabled = true; const label = btn.textContent; btn.textContent = '내려받는 중…';
+  try {
+    if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error('이 브라우저는 오프라인 저장을 못 해요. 사파리에서 홈 화면 앱으로 열어 주세요.');
+    const reg = await navigator.serviceWorker.ready;
+    await new Promise((res, rej) => {
+      const ch = new MessageChannel(); const t = setTimeout(() => rej(new Error('앱 파일 저장이 너무 오래 걸려요. 인터넷을 확인해 주세요.')), 60000);
+      ch.port1.onmessage = (m) => { clearTimeout(t); if (m.data?.ok) res(); else rej(new Error('앱 파일을 저장하지 못했어요: ' + (m.data?.err || ''))); };
+      (reg.active || reg.waiting || reg.installing).postMessage({ type: 'precache' }, [ch.port2]);
+    });
+    const d = await A('detail', { ev: EV });
+    const st = d.state, now = Date.now(), prizes = [];
+    for (const [i, p] of st.prizes.entries()) {
+      btn.textContent = `사진 내려받는 중… ${i + 1}/${st.prizes.length}`;
+      const raw = p.img ? await rpc('kj_img', { p_id: p.id }) : null;
+      prizes.push({ id: p.id, ev: EV, grade: p.grade, name: p.name, qty: p.qty, ord: p.ord, tier: p.tier, last: p.last,
+        img: raw ? await squeeze(raw) : null, iv: p.iv, del: false, created_at: now + i });
+    }
+    const draws = (d.draws || []).map((x) => ({ id: x.id, ev: EV, no: x.no, kind: x.kind, slot: x.slot, prize: x.prize, grade: x.grade, pname: x.name,
+      at: x.at, void: !!x.void, void_at: x.void ? now : null, vbatch: null, got: !!x.got, got_at: x.got ? now : null, sv: null }));
+    const db = { meta: { pw_hash: await sha256(PW), fails: 0, lock_until: 0, cur: EV },
+      events: [{ id: EV, name: st.name, sub: st.sub, open: st.open, cfg: st.cfg, rev: 1, created_at: now, del_at: null }],
+      prizes, draws, surveys: [] };
+    localStorage.setItem('kj:off', JSON.stringify(db));
+    localStorage.setItem('kj:mode', 'off');
+    alert('오프라인 모드로 바꿨어요. 이제 인터넷 없이 돌아가요.\n키오스크 화면으로 갈게요.');
+    location.href = kioskUrl(EV);
+  } catch (e) {
+    toast(e.message || '오프라인으로 바꾸지 못했어요.', true);
+    if (/quota|저장 공간/i.test(String(e.message || e.name))) toast('기기 저장 공간이 모자라요. 경품 사진 수를 줄여 주세요.', true);
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+function goOnline() {
+  if (!confirm('온라인으로 되돌릴까요?\n\n· 이 아이패드에서 오프라인으로 뽑은 기록은 서버로 옮겨지지 않아요(이 기기에는 남아 있어요).\n· 되돌리면 서버의 행사 자료로 다시 돌아가요.')) return;
+  localStorage.removeItem('kj:mode');
+  location.href = kioskUrl(EV);
+}
+
 function renderEvents() {
   const live = EVENTS.filter((e) => !e.del), gone = EVENTS.filter((e) => e.del);
   $('#tab-events').innerHTML = `
@@ -409,6 +482,7 @@ function renderEvents() {
     </div>
     ${gone.length ? `<div class="card" style="margin-top:14px"><h3>지운 행사 <small>자료는 그대로 남아 있어 되살릴 수 있어요</small></h3>
       ${gone.map((e) => `<div class="ev-row del"><div><b>${esc(e.name)}</b><div class="meta">코드 ${esc(e.id)} · 카드 ${e.used}/${e.qty} 뽑힘 · ${new Date(e.del).toLocaleString('ko-KR')} 지움</div></div><button class="btn sm" data-evrestore="${esc(e.id)}">되살리기</button></div>`).join('')}</div>` : ''}
+    ${offlineCard()}
     <div class="card form" style="margin-top:14px;max-width:520px"><h3>관리자 비밀번호 바꾸기</h3>
       <label class="field"><span>지금 비밀번호</span><input type="password" id="pwCur"></label>
       <label class="field"><span>새 비밀번호(4자 이상)</span><input type="password" id="pwNew"></label>
@@ -417,6 +491,8 @@ function renderEvents() {
 }
 $('#tab-events').addEventListener('click', async (e) => {
   const t = e.target, g = (k) => t.closest(`[data-${k}]`)?.dataset[k];
+  if (t.closest('[data-gooff]')) return goOffline(t.closest('[data-gooff]'));
+  if (t.closest('[data-goon]')) return goOnline();
   let id;
   if ((id = g('open'))) { EV = id; try { localStorage.setItem('kj:adm-ev', EV); } catch { /* */ } setEvents(EVENTS); rev = 0; await load(); return setTab('dash'); }
   if ((id = g('cur'))) { const r = await A('ev_cur', { ev: id }); setEvents(r.events); toast('기본 행사로 정했어요.'); return renderEvents(); }

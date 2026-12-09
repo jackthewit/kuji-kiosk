@@ -1,5 +1,5 @@
 // 쿠지 키오스크(아이패드·컴퓨터). 켜 둔 채로 두면 서버 상태를 계속 받아 화면을 갱신한다.
-import { rpc, prizeImg, LIVE, EV } from './store.js';
+import { rpc, prizeImg, LIVE, OFFLINE, EV } from './store.js';
 import { cfgOf, gradeLabel } from './defaults.js';
 import { $, $$, esc, sleep, qrSvg } from './util.js';
 import { sfx, unlock, setSound } from './sound.js';
@@ -15,6 +15,8 @@ let VERSION = null;
 
 const t = { evName: $('#evName'), evSub: $('#evSub'), cnt: $('#cnt'), list: $('#prizeList'), start: $('#startBtn'), board: $('#board') };
 if (!LIVE) $('#demoBadge').classList.add('on');
+if (OFFLINE) $('#demoBadge').textContent = '오프라인';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ── 공통 ──
 function go(name) {
@@ -405,9 +407,13 @@ setInterval(() => {
 }, 1000);
 
 // 왼쪽 위 모서리를 2초 누르면 처음 화면(스태프용 비상 탈출)
-let cornerT = 0;
-$('#corner').addEventListener('pointerdown', () => { cornerT = setTimeout(() => { if (screen !== 'home') { home(); toast('처음 화면으로 돌아왔어요.'); } }, 2000); });
-['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('#corner').addEventListener(ev, () => clearTimeout(cornerT)));
+// 첫 화면에서 6초 누르면 관리자 화면(같은 창 — 홈 화면 앱 안에서 같은 저장 공간을 쓰도록)
+let cornerT = 0, adminT = 0;
+$('#corner').addEventListener('pointerdown', () => {
+  cornerT = setTimeout(() => { if (screen !== 'home') { home(); toast('처음 화면으로 돌아왔어요.'); } }, 2000);
+  adminT = setTimeout(() => { location.href = 'admin.html' + (EV ? '?e=' + encodeURIComponent(EV) : ''); }, 6000);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('#corner').addEventListener(ev, () => { clearTimeout(cornerT); clearTimeout(adminT); }));
 
 // ── 새 판이 올라오면 첫 화면에서 쉬는 틈에 스스로 새로 고침 ──
 async function checkVersion() {

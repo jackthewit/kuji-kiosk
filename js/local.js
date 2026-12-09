@@ -2,7 +2,8 @@
 // 한쪽을 고치면 다른 쪽도 고칠 것. test/sql.mjs가 둘을 견준다.
 import { DEFAULT_CFG, DEFAULT_PRIZES } from './defaults.js';
 
-const KEY = 'kj:demo';
+// 오프라인 모드면 내려받은 실제 행사(kj:off), 아니면 체험용(kj:demo)
+const KEY = (() => { try { return localStorage.getItem('kj:mode') === 'off' && !/[?&]demo=1/.test(globalThis.location?.search || '') ? 'kj:off' : 'kj:demo'; } catch { return 'kj:demo'; } })();
 const DEMO_PW = 'demo';
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(16).slice(2) + Date.now().toString(16));
 const sha = async (s) => {
