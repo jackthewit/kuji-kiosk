@@ -167,7 +167,7 @@ function renderPrizes() {
         <button class="btn sm danger" data-del="${p.id}">지우기</button></div></td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="row" style="margin-top:12px"><button class="btn primary" data-add>+ 경품 더하기</button></div>
-    <p class="hint">· 등급은 A, B, C처럼 적으면 화면에 「A상」으로 나옵니다. · 「대박」은 뽑혔을 때 빛줄기·폭죽이 더 크게 터집니다. · 「라스트원」에 체크한 경품은 카드 판에 들어가지 않고, 마지막 카드를 뽑은 분께 덤으로 나갑니다. · 이미 뽑힌 수보다 수량을 줄일 수는 없어요.<br>· <b>「잠시 빼기」</b>: 물건이 아직 안 왔을 때 눌러요. 남은 수량이 카드 판에서 빠지고(뽑히지 않음), 키오스크에는 「준비 중」으로 보여요. 물건이 오면 <b>「다시 넣기」</b>로 원래 수량 그대로 돌아와요.</p>
+    <p class="hint">· 등급은 A, B, C처럼 적으면 화면에 「A상」으로 나옵니다. · 「대박」은 뽑혔을 때 빛줄기·폭죽이 더 크게 터집니다. · 「라스트원」에 체크한 경품은 카드 판에 들어가지 않고, 마지막 카드를 뽑은 분께 덤으로 나갑니다. · 이미 뽑힌 수보다 수량을 줄일 수는 없어요.<br>· <b>「잠시 빼기」</b>: 물건이 아직 안 왔을 때 눌러요. 남은 수량이 카드 판에서 빠지고(뽑히지 않음), 키오스크 첫 화면에서도 안 보여요. 물건이 오면 <b>「다시 넣기」</b>로 원래 수량 그대로 돌아와요.</p>
     </div>
     ${D.trash.length ? `<div class="card" style="margin-top:14px"><h3>지운 경품 <small>되살릴 수 있어요</small></h3>${D.trash.map((p) => `<div class="row" style="padding:6px 0"><b>${esc(gradeLabel(p.grade))}</b> ${esc(p.name)} · ${p.qty}개 <button class="btn sm" data-restore="${p.id}">되살리기</button></div>`).join('')}</div>` : ''}`;
   $$('#tab-prizes [data-img]').forEach((el) => {

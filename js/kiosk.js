@@ -120,19 +120,19 @@ function renderHome() {
   if (sig === homeSig) return; homeSig = sig;
   t.evName.textContent = S.name;
   t.evSub.textContent = S.sub || 'LUCKY KUJI EVENT';
-  const ps = S.prizes;
+  const ps = S.prizes.filter((p) => paused[p.id] == null);   // 「잠시 빼기」한 경품은 첫 화면에 안 보인다
   const land = window.innerWidth > window.innerHeight;
   const cols = ps.length <= 1 ? 1 : land ? (ps.length <= 4 ? 2 : 3) : 2;
   t.list.style.setProperty('--cols', cols);
   t.list.dataset.rows = Math.ceil(ps.length / cols);
   fitRows();
   t.list.innerHTML = ps.map((p) => {
-    const lft = Math.max(0, p.qty - p.used), pz = paused[p.id] != null;
-    return `<div class="prize${pz ? ' paused' : lft <= 0 ? ' out' : ''}${p.last ? ' last' : ''}" data-id="${p.id}">
+    const lft = Math.max(0, p.qty - p.used);
+    return `<div class="prize${lft <= 0 ? ' out' : ''}${p.last ? ' last' : ''}" data-id="${p.id}">
       <div class="pic${p.img ? '' : ' none'}">${p.img ? '' : '🎁'}${medalHtml(p)}</div>
       <div class="info">
         <div><div class="ev">${esc(S.name)}</div><div class="nm">${esc(p.name || gradeLabel(p.grade))}</div></div>
-        <div class="left"><small>${pz ? '' : p.last ? '마지막 한 장을 뽑은 분께' : '잔여량'}</small><b>${pz ? '준비 중' : p.last ? '' : lft}</b></div>
+        <div class="left"><small>${p.last ? '마지막 한 장을 뽑은 분께' : '잔여량'}</small><b>${p.last ? '' : lft}</b></div>
       </div></div>`;
   }).join('');
   for (const p of ps) if (p.img) prizeImg(p.id, p.iv).then((url) => {
