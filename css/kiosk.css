@@ -321,3 +321,5 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 .theme-abai #rDone { background: #fff; color: #111; box-shadow: 0 8px 0 #8cac91, 0 8px 0 2.5px #fff; }
 .theme-abai .toast { background: #111; color: #fff; }
 .theme-abai .demo-badge { background: #111; color: #fff; }
+.prize.paused { filter: grayscale(1); opacity: 0.55; }
+.prize.paused .left b { font-size: clamp(13px, 2vmin, 22px); }

@@ -26,6 +26,8 @@ async function A(action, p = {}) {
   }
   return r;
 }
+// 「잠시 빼기」한 경품: 행사 설정(cfg.paused)에 { 경품 id: 원래 수량 } 으로 적어 둔다
+const pausedOf = () => ({ ...((D?.state?.cfg || {}).paused || {}) });
 const base = () => location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '');
 const kioskUrl = (ev) => `${base()}?e=${encodeURIComponent(ev)}`;
 const totals = () => {
@@ -145,24 +147,27 @@ document.addEventListener('change', async (e) => {
 
 // ── 경품 ──
 function renderPrizes() {
-  const ps = D.state.prizes;
+  const ps = D.state.prizes, paused = pausedOf();
   $('#tab-prizes').innerHTML = `
     <div class="card"><h3>경품 <small>칸을 고치고 다른 곳을 누르면 바로 저장돼요</small></h3>
     <div class="tbl-wrap"><table><thead><tr><th></th><th>사진</th><th>등급</th><th>경품 이름</th><th>수량</th><th>뽑힘</th><th>남음</th><th>연출</th><th>라스트원</th><th></th></tr></thead><tbody>
-    ${ps.map((p, i) => `<tr data-id="${p.id}">
+    ${ps.map((p, i) => { const pz = paused[p.id] != null; return `<tr data-id="${p.id}"${pz ? ' class="paused"' : ''}>
       <td><div class="ord"><button data-mv="-1" ${i === 0 ? 'disabled' : ''}>▲</button><button data-mv="1" ${i === ps.length - 1 ? 'disabled' : ''}>▼</button></div></td>
       <td><div class="thumb${p.img ? ' has' : ''}" data-img="${p.id}" data-iv="${p.iv}" title="눌러서 사진 바꾸기">${p.img ? '' : '사진<br>넣기'}</div>
         ${p.img ? `<button class="btn sm ghost" data-noimg="${p.id}">사진 빼기</button>` : ''}</td>
       <td><input type="text" class="grade" data-f="grade" value="${esc(p.grade)}" maxlength="10"></td>
       <td><input type="text" data-f="name" value="${esc(p.name)}" maxlength="60"></td>
-      <td><input type="number" class="qty" data-f="qty" value="${p.qty}" min="0" max="9999"></td>
-      <td>${p.used}</td><td><b>${p.last ? '-' : Math.max(0, p.qty - p.used)}</b></td>
+      <td>${pz ? `<span class="pz-tag">빼 둠</span><br><small>원래 ${paused[p.id]}개</small>` : `<input type="number" class="qty" data-f="qty" value="${p.qty}" min="0" max="9999">`}</td>
+      <td>${p.used}</td><td><b>${pz ? '0' : p.last ? '-' : Math.max(0, p.qty - p.used)}</b></td>
       <td><select data-f="tier"><option value="n"${p.tier !== 'top' ? ' selected' : ''}>보통</option><option value="top"${p.tier === 'top' ? ' selected' : ''}>대박(화려하게)</option></select></td>
       <td><input type="checkbox" data-f="last"${p.last ? ' checked' : ''} title="마지막 한 장을 뽑은 분께 덤으로 주는 상"></td>
-      <td><button class="btn sm danger" data-del="${p.id}">지우기</button></td></tr>`).join('')}
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap">${pz
+        ? `<button class="btn sm primary" data-unpause="${p.id}">다시 넣기</button>`
+        : `<button class="btn sm" data-pause="${p.id}">잠시 빼기</button>`}
+        <button class="btn sm danger" data-del="${p.id}">지우기</button></div></td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="row" style="margin-top:12px"><button class="btn primary" data-add>+ 경품 더하기</button></div>
-    <p class="hint">· 등급은 A, B, C처럼 적으면 화면에 「A상」으로 나옵니다. · 「대박」은 뽑혔을 때 빛줄기·폭죽이 더 크게 터집니다. · 「라스트원」에 체크한 경품은 카드 판에 들어가지 않고, 마지막 카드를 뽑은 분께 덤으로 나갑니다. · 이미 뽑힌 수보다 수량을 줄일 수는 없어요.</p>
+    <p class="hint">· 등급은 A, B, C처럼 적으면 화면에 「A상」으로 나옵니다. · 「대박」은 뽑혔을 때 빛줄기·폭죽이 더 크게 터집니다. · 「라스트원」에 체크한 경품은 카드 판에 들어가지 않고, 마지막 카드를 뽑은 분께 덤으로 나갑니다. · 이미 뽑힌 수보다 수량을 줄일 수는 없어요.<br>· <b>「잠시 빼기」</b>: 물건이 아직 안 왔을 때 눌러요. 남은 수량이 카드 판에서 빠지고(뽑히지 않음), 키오스크에는 「준비 중」으로 보여요. 물건이 오면 <b>「다시 넣기」</b>로 원래 수량 그대로 돌아와요.</p>
     </div>
     ${D.trash.length ? `<div class="card" style="margin-top:14px"><h3>지운 경품 <small>되살릴 수 있어요</small></h3>${D.trash.map((p) => `<div class="row" style="padding:6px 0"><b>${esc(gradeLabel(p.grade))}</b> ${esc(p.name)} · ${p.qty}개 <button class="btn sm" data-restore="${p.id}">되살리기</button></div>`).join('')}</div>` : ''}`;
   $$('#tab-prizes [data-img]').forEach((el) => {
@@ -196,6 +201,23 @@ T.addEventListener('click', async (e) => {
     const id = t.closest('[data-del]').dataset.del, p = D.state.prizes.find((x) => x.id === id);
     if (!confirm(`「${gradeLabel(p.grade)} ${p.name}」을(를) 지울까요? 아래 「지운 경품」에서 되살릴 수 있어요.`)) return;
     await A('prize_del', { ev: EV, id }); toast('지웠어요.'); return load();
+  }
+  if (t.closest('[data-pause]')) {
+    const id = t.closest('[data-pause]').dataset.pause, p = D.state.prizes.find((x) => x.id === id);
+    const lft = Math.max(0, p.qty - p.used);
+    if (!confirm(`「${gradeLabel(p.grade)} ${p.name}」을(를) 잠시 뺄까요?\n남은 ${lft}개가 카드 판에서 빠지고, 「다시 넣기」를 누르면 원래 수량(${p.qty}개)으로 돌아와요.`)) return;
+    const before = pausedOf();
+    await A('ev_save', { ev: EV, cfg: { ...D.state.cfg, paused: { ...before, [id]: p.qty } } });
+    try { await A('prize_save', { ev: EV, id, qty: p.used }); }
+    catch { await A('ev_save', { ev: EV, cfg: { ...D.state.cfg, paused: before } }).catch(() => {}); return load(); }
+    toast('잠시 뺐어요. 물건이 오면 「다시 넣기」를 눌러 주세요.'); return load();
+  }
+  if (t.closest('[data-unpause]')) {
+    const id = t.closest('[data-unpause]').dataset.unpause, p = D.state.prizes.find((x) => x.id === id);
+    const rest = { ...pausedOf() }, qty = Math.max(+rest[id] || 0, p.used); delete rest[id];
+    await A('prize_save', { ev: EV, id, qty });
+    await A('ev_save', { ev: EV, cfg: { ...D.state.cfg, paused: rest } });
+    toast(`다시 넣었어요. (${qty}개)`); return load();
   }
   if (t.closest('[data-restore]')) { await A('prize_restore', { ev: EV, id: t.closest('[data-restore]').dataset.restore }); toast('되살렸어요.'); return load(); }
   if (t.closest('[data-noimg]')) { await A('prize_save', { ev: EV, id: t.closest('[data-noimg]').dataset.noimg, img: '' }); toast('사진을 뺐어요.'); return load(); }
@@ -287,7 +309,7 @@ S2.addEventListener('click', async (e) => {
     if (!String(C.name).trim()) return toast('행사 이름을 적어 주세요.', true);
     if (c.pin && !/^\d{2,8}$/.test(c.pin)) return toast('스태프 확인 숫자는 숫자 2~8자리로 적어 주세요.', true);
     if (c.missions.some((m) => m.type === 'survey') && !(c.survey.qs || []).length) return toast('만족도 문항을 하나 이상 적어 주세요.', true);
-    await A('ev_save', { ev: EV, name: C.name, sub: C.sub, cfg: c });
+    await A('ev_save', { ev: EV, name: C.name, sub: C.sub, cfg: { ...c, paused: pausedOf() } });
     dirty = false; C = null; toast('저장했어요. 키오스크에 몇 초 안에 반영돼요.'); load();
   }
 });

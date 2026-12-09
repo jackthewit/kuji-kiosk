@@ -103,3 +103,5 @@ td input.qty { width: 80px; text-align: right; }
 .empty { color: var(--mute); text-align: center; padding: 30px; }
 @media (max-width: 700px) {
 }
+tr.paused td { background: #f6f4ee; color: #8a8576; }
+.pz-tag { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #fde9b8; color: #7a5a00; font-weight: 800; font-size: 12px; }

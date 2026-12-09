@@ -111,7 +111,8 @@ $('#evList').addEventListener('click', (e) => {
 
 // ── 첫 화면 ──
 function renderHome() {
-  const sig = JSON.stringify([S.name, S.sub, S.open, S.prizes, window.innerWidth > window.innerHeight]);
+  const paused = (S.cfg && S.cfg.paused) || {};
+  const sig = JSON.stringify([S.name, S.sub, S.open, S.prizes, paused, window.innerWidth > window.innerHeight]);
   const { total, left } = totals();
   t.cnt.textContent = `${left}/${total}`;
   t.start.disabled = !S.open || left <= 0;
@@ -126,12 +127,12 @@ function renderHome() {
   t.list.dataset.rows = Math.ceil(ps.length / cols);
   fitRows();
   t.list.innerHTML = ps.map((p) => {
-    const lft = Math.max(0, p.qty - p.used);
-    return `<div class="prize${lft <= 0 ? ' out' : ''}${p.last ? ' last' : ''}" data-id="${p.id}">
+    const lft = Math.max(0, p.qty - p.used), pz = paused[p.id] != null;
+    return `<div class="prize${pz ? ' paused' : lft <= 0 ? ' out' : ''}${p.last ? ' last' : ''}" data-id="${p.id}">
       <div class="pic${p.img ? '' : ' none'}">${p.img ? '' : '🎁'}${medalHtml(p)}</div>
       <div class="info">
         <div><div class="ev">${esc(S.name)}</div><div class="nm">${esc(p.name || gradeLabel(p.grade))}</div></div>
-        <div class="left"><small>${p.last ? '마지막 한 장을 뽑은 분께' : '잔여량'}</small><b>${p.last ? '' : lft}</b></div>
+        <div class="left"><small>${pz ? '' : p.last ? '마지막 한 장을 뽑은 분께' : '잔여량'}</small><b>${pz ? '준비 중' : p.last ? '' : lft}</b></div>
       </div></div>`;
   }).join('');
   for (const p of ps) if (p.img) prizeImg(p.id, p.iv).then((url) => {
@@ -330,14 +331,14 @@ async function flyCard(el) {
 }
 
 // ── 종이 뜯기 ──
-const HINT = { tear: '👉 손잡이를 잡고 오른쪽으로 쭉 뜯어 주세요!', open: '👇 아래로 쓸어서 펼쳐 보세요!' };
+const HINT = { tear: '👉 손잡이를 잡고 오른쪽으로 쭉 뜯어 주세요!' };
 function ensureScene() {
   if (scene || !webglOk()) return scene;
   try {
     scene = new TearScene($('#stage3d'), {
       onStage: (st) => {
         $('#tearHint').textContent = HINT[st] || '';
-        $('#hand').classList.toggle('on', st === 'tear' || st === 'open');
+        $('#hand').classList.toggle('on', st === 'tear');
       },
       onFrame: () => {
         if (screen !== 'tear') return;
@@ -399,7 +400,6 @@ setInterval(() => {
   if (screen === 'tear' && scene) {
     const sIdle = performance.now() - (scene.idleSince || performance.now());
     if (scene.stage === 'tear' && sIdle > 120000) { scene.strip.target = 99; scene.idleSince = performance.now(); }
-    if (scene.stage === 'open' && sIdle > 30000 && idle > 120000) scene.openAll();
     if ($('#result').classList.contains('on') && idle > 240000) home();
   }
 }, 1000);

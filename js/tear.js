@@ -1,14 +1,14 @@
 // 쿠지 종이 뜯기 장면(three.js).
-// 1) 위쪽 띠의 왼쪽 손잡이를 잡고 오른쪽으로 쭉 → 띠가 돌돌 말리며 뜯긴다
-// 2) 띠가 떨어지면 종이를 아래로 쓸어 펼친다 → 안쪽에 상이 보인다
+// 1) 왼쪽 손잡이를 잡고 오른쪽으로 쭉 → 겉종이가 통째로 돌돌 말리며 뜯기고, 밑에 상이 드러난다
+// 2) 다 뜯으면 메달이 한 바퀴 돌며 결과를 알린다
 // 3) celebrate(): 빛·폭죽·꽃가루
 import * as THREE from '../vendor/three.module.min.js';
 import { sfx } from './sound.js';
 
-const W = 3.6, H = 2.3, HS = 0.46, TAB = 0.46, L = W + TAB;
+const W = 3.6, H = 2.3, TAB = 0.46, L = W + TAB;
 const LEFT = -W / 2 - TAB;                // 띠 왼쪽 끝(손잡이 끝)
-const STRIP_Y = H / 2 - HS / 2;
 const R0 = 0.2, BETA = 0.045;             // 말리는 둥근 정도
+const MEDAL_S = 0.95;
 const SMAX = R0 * Math.sqrt(1 + BETA * BETA) / BETA;
 const FONT = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -58,10 +58,7 @@ function coverTex(info) {
     const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ffab2e'); gr.addColorStop(0.55, '#ff7a12'); gr.addColorStop(1, '#ff5a00');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     dots(g, w, h, 'rgba(255,255,255,0.10)', 30, 3.2);
-    // 띠가 붙어 있던 자리
-    const sh = Math.round(h * HS / H);
-    g.fillStyle = 'rgba(255,240,215,0.55)'; g.fillRect(0, 0, w, sh);
-    g.fillStyle = 'rgba(160,60,0,0.45)'; for (let x = 6; x < w; x += 18) { g.beginPath(); g.arc(x, sh, 3.2, 0, Math.PI * 2); g.fill(); }
+    const sh = 0;
     // 테두리
     g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 6; rr(g, 22, sh + 18, w - 44, h - sh - 40, 26); g.stroke();
     const cx = w / 2, cy = sh + (h - sh) / 2 - 8;
@@ -101,66 +98,65 @@ function star(g, x, y, r) {
   g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.42 : r; g.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); } g.closePath(); g.fill();
 }
 
-function stripTex() {
-  const w = 2048, h = Math.round(2048 * HS / L);
-  return tex(w, h, (g) => {
+// 뜯어 내는 겉종이 한 장: 왼쪽 손잡이 + 겉면(coverTex)
+function coverStripTex(info) {
+  const ct = coverTex(info);
+  const w = 2048, h = Math.round(2048 * H / L);
+  const t = tex(w, h, (g) => {
     const tabW = Math.round(w * TAB / L);
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ff8a00'); gr.addColorStop(1, '#e85d00');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    // 빗금
-    g.strokeStyle = 'rgba(255,255,255,0.13)'; g.lineWidth = 14;
-    for (let x = -h; x < w + h; x += 46) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.stroke(); }
+    g.drawImage(ct.image, tabW, 0, w - tabW, h);
     // 손잡이
-    g.fillStyle = '#fff'; rr(g, 6, 8, tabW - 4, h - 16, 18); g.fill();
+    const gr = g.createLinearGradient(0, 0, tabW, 0); gr.addColorStop(0, '#ff8a00'); gr.addColorStop(1, '#e85d00');
+    g.fillStyle = gr; g.fillRect(0, 0, tabW + 2, h);
+    g.strokeStyle = 'rgba(255,255,255,0.13)'; g.lineWidth = 14;
+    for (let y = -tabW; y < h + tabW; y += 46) { g.beginPath(); g.moveTo(0, y + tabW); g.lineTo(tabW, y); g.stroke(); }
+    g.fillStyle = '#fff'; rr(g, 16, h * 0.22, tabW - 30, h * 0.56, 22); g.fill();
     g.fillStyle = '#ff6a00'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `900 ${Math.round(h * 0.3)}px ${FONT}`; g.fillText('OPEN', tabW / 2 + 2, h * 0.36);
-    g.beginPath(); const ay = h * 0.68; g.moveTo(tabW / 2 - 40, ay - 16); g.lineTo(tabW / 2 + 26, ay - 16); g.lineTo(tabW / 2 + 26, ay - 32); g.lineTo(tabW / 2 + 58, ay); g.lineTo(tabW / 2 + 26, ay + 32); g.lineTo(tabW / 2 + 26, ay + 16); g.lineTo(tabW / 2 - 40, ay + 16); g.closePath(); g.fill();
-    // 안내 글씨
-    g.fillStyle = '#fff'; g.font = `800 ${Math.round(h * 0.34)}px ${FONT}`;
-    g.textAlign = 'left';
-    const msg = '◀ 손잡이를 잡고 오른쪽으로 쭉 뜯어 주세요 ▶▶▶';
-    fitText(g, msg, w - tabW - 120, Math.round(h * 0.36), 800);
-    g.fillText(msg, tabW + 50, h * 0.5);
-    // 아래 가장자리 타공(구멍) — 찢긴 자리처럼
-    g.globalCompositeOperation = 'destination-out';
-    for (let x = tabW + 9; x < w; x += 18) { g.beginPath(); g.arc(x, h + 1, 6, 0, Math.PI * 2); g.fill(); }
-    g.globalCompositeOperation = 'source-over';
+    g.font = `900 ${Math.round(tabW * 0.34)}px ${FONT}`;
+    'OPEN'.split('').forEach((c, i) => g.fillText(c, tabW / 2 - 6, h * 0.31 + i * tabW * 0.36));
+    const ax = tabW / 2 - 6, ay = h * 0.7;
+    g.beginPath(); g.moveTo(ax - 44, ay - 16); g.lineTo(ax + 12, ay - 16); g.lineTo(ax + 12, ay - 34); g.lineTo(ax + 48, ay); g.lineTo(ax + 12, ay + 34); g.lineTo(ax + 12, ay + 16); g.lineTo(ax - 44, ay + 16); g.closePath(); g.fill();
+    // 손잡이와 겉면 사이 절취선
+    g.fillStyle = 'rgba(120,40,0,0.55)';
+    for (let y = 8; y < h; y += 22) g.fillRect(tabW - 3, y, 6, 12);
   });
+  ct.dispose();
+  return t;
 }
 
-function innerTex(info) {
+// 겉종이 밑에 깔린 결과 면: 왼쪽은 메달(따로 붙임), 오른쪽은 경품 사진과 이름
+function resultTex(info, img) {
   return tex(1024, 654, (g, w, h) => {
     const abai = info.theme !== 'neon';
-    if (abai) {   // 흰 종이 · 검정 테두리 · 망점
-      g.fillStyle = '#111'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#fff'; rr(g, 22, 22, w - 44, h - 44, 22); g.fill();
-      dots(g, w, h, 'rgba(0,0,0,0.13)', 22, 3.4);
-      g.fillStyle = '#fff'; rr(g, 58, 58, w - 116, h - 116, 18); g.fill();
-    } else {   // 홀로그램 테두리
-      const gr = g.createLinearGradient(0, 0, w, h);
-      ['#ffd1f0', '#c7b8ff', '#9fe7ff', '#b6ffd8', '#fff3a8', '#ffc4e8'].forEach((c, i, a) => gr.addColorStop(i / (a.length - 1), c));
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#fffdf8'; rr(g, 28, 28, w - 56, h - 56, 26); g.fill();
-      dots(g, w, h, 'rgba(255,170,60,0.10)', 34, 3);
-      g.fillStyle = '#fffdf8'; rr(g, 60, 60, w - 120, h - 120, 20); g.fill();
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, abai ? '#1a1a1a' : '#2b1d58'); gr.addColorStop(1, abai ? '#0c0c0c' : '#170f33');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    dots(g, w, h, abai ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.06)', 22, 3);
+    g.strokeStyle = abai ? 'rgba(255,255,255,0.9)' : 'rgba(255,214,120,0.8)'; g.lineWidth = 5; rr(g, 20, 20, w - 40, h - 40, 22); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = abai ? '#fff' : '#ffd66e'; g.font = `900 34px ${FONT}`; g.fillText('🎉 축하합니다! 🎉', 210, 88);
+    // 오른쪽 사진 칸
+    const bx = 420, by = 60, bw = 560, bh = 400;
+    if (img) {
+      const k = Math.min((bw - 40) / img.width, (bh - 40) / img.height), iw = img.width * k, ih = img.height * k;
+      const x = bx + (bw - iw) / 2, y = by + (bh - ih) / 2;
+      g.fillStyle = '#fff'; rr(g, x - 14, y - 14, iw + 28, ih + 28, 18); g.fill();
+      g.drawImage(img, x, y, iw, ih);
+    } else {   // 선물 상자
+      const cx = bx + bw / 2, cy = by + bh / 2 + 24;
+      g.fillStyle = '#ff5fa2'; rr(g, cx - 120, cy - 56, 240, 160, 16); g.fill();
+      g.fillStyle = '#ff83ba'; rr(g, cx - 136, cy - 96, 272, 56, 12); g.fill();
+      g.fillStyle = '#ffd34d'; g.fillRect(cx - 20, cy - 96, 40, 256);
+      g.beginPath(); g.ellipse(cx - 50, cy - 112, 50, 27, -0.5, 0, Math.PI * 2); g.ellipse(cx + 50, cy - 112, 50, 27, 0.5, 0, Math.PI * 2); g.fill();
     }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = abai ? '#111' : '#ff6a00'; g.font = `900 40px ${FONT}`; g.fillText('🎉 축하합니다! 🎉', w / 2, 102);
-    // 가운데는 메달, 경품 이름은 nameTex(다 펼친 뒤에 나타남) — 펼치는 동안 미리 보이지 않게
-  });
-}
-
-// 경품 이름만 그린 투명 그림(안쪽 종이와 같은 크기·자리)
-function nameTex(info) {
-  return tex(1024, 654, (g, w, h) => {
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#1b1530';
-    let s = fitText(g, info.name || '', w - 170, 58, 900);
-    g.font = `900 ${s}px ${FONT}`;
-    let lines = wrapLines(g, info.name || '', w - 170);
-    if (lines.length > 2) { s = 42; g.font = `900 ${s}px ${FONT}`; lines = wrapLines(g, info.name || '', w - 170).slice(0, 3); }
-    const lh = s * 1.18, y0 = h - 70 - (lines.length - 1) * lh - 6;
-    lines.forEach((ln, i) => g.fillText(ln, w / 2, y0 + i * lh));
+    // 경품 이름
+    g.fillStyle = '#fff';
+    let sz = fitText(g, info.name || '', bw, 50, 900);
+    g.font = `900 ${sz}px ${FONT}`;
+    let lines = wrapLines(g, info.name || '', bw);
+    if (lines.length > 2) { sz = 36; g.font = `900 ${sz}px ${FONT}`; lines = wrapLines(g, info.name || '', bw).slice(0, 2); }
+    const lh = sz * 1.15, y0 = 540 - ((lines.length - 1) * lh) / 2;
+    lines.forEach((ln, i) => g.fillText(ln, bx + bw / 2, y0 + i * lh));
   });
 }
 
@@ -180,30 +176,6 @@ function medalTex(label, big) {
       const t = label === 'LAST' ? 'LAST ONE' : label;
       const parts = t.length > 6 && t.includes(' ') ? t.split(' ') : [t];
       parts.forEach((p, i) => { fitText(g, p, 330, 120, 900); g.fillText(p, c, c + (i - (parts.length - 1) / 2) * 112); });
-    }
-  });
-}
-
-function flapInnerTex(info, img) {
-  return tex(1024, 654, (g, w, h) => {
-    const abai = info.theme !== 'neon';
-    const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, abai ? '#1a1a1a' : '#2b1d58'); gr.addColorStop(1, abai ? '#0c0c0c' : '#170f33');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    dots(g, w, h, abai ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)', abai ? 22 : 30, 3);
-    g.strokeStyle = abai ? 'rgba(255,255,255,0.9)' : 'rgba(255,214,120,0.8)'; g.lineWidth = 5; rr(g, 24, 24, w - 48, h - 48, 24); g.stroke();
-    if (img) {
-      const bw = w - 140, bh = h - 120, k = Math.min(bw / img.width, bh / img.height);
-      const iw = img.width * k, ih = img.height * k;
-      g.fillStyle = '#fff'; rr(g, (w - iw) / 2 - 14, (h - ih) / 2 - 14, iw + 28, ih + 28, 20); g.fill();
-      g.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
-    } else {
-      // 선물 상자
-      const cx = w / 2, cy = h / 2 + 10;
-      g.fillStyle = '#ff5fa2'; rr(g, cx - 150, cy - 70, 300, 200, 18); g.fill();
-      g.fillStyle = '#ff83ba'; rr(g, cx - 170, cy - 120, 340, 70, 14); g.fill();
-      g.fillStyle = '#ffd34d'; g.fillRect(cx - 24, cy - 120, 48, 320);
-      g.beginPath(); g.ellipse(cx - 62, cy - 140, 62, 34, -0.5, 0, Math.PI * 2); g.ellipse(cx + 62, cy - 140, 62, 34, 0.5, 0, Math.PI * 2); g.fill();
     }
   });
 }
@@ -269,7 +241,6 @@ export class TearScene {
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), a = this.camera.aspect;
     const zFor = (nw, nh) => Math.max(nw / (2 * t * a), nh / (2 * t));
     this.zClosed = zFor(L * 1.1, H * 2.05);
-    this.zOpen = zFor(W * 1.18, H * 2.3);
     if (this.stage === 'idle' || this.stage === 'tear' || this.stage === 'enter') this.camera.position.z = this.zClosed;
     this.vw = w; this.vh = h;
   }
@@ -285,7 +256,7 @@ export class TearScene {
     }
     this.parts = [];
     this.root.position.set(0, 0, 0); this.root.scale.setScalar(1); this.root.rotation.set(0, 0, 0);
-    this.camera.position.z = this.zClosed; this.focused = false; this.flapSound = false; this.card = null; this.drag = null;
+    this.camera.position.z = this.zClosed; this.focused = false; this.card = null; this.drag = null;
     this.tweens.clear();
   }
   clearFx() {
@@ -300,36 +271,26 @@ export class TearScene {
     this.info = info;
     const mat = (map, extra = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0, ...extra });
 
-    // 안쪽(상)
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat(innerTex(info)));
+    // 밑면(결과) — 겉종이를 뜯는 만큼 왼쪽부터 드러난다
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat(resultTex(info, info.img)));
     const back = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.02, H + 0.02), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 1 }));
     back.rotation.y = Math.PI; back.position.z = -0.004;
     const medal = new THREE.Mesh(new THREE.CircleGeometry(0.62, 64), new THREE.MeshStandardMaterial({ map: medalTex(info.grade, info.tier === 'top'), roughness: 0.4, metalness: 0.15, transparent: true }));
-    medal.position.set(0, 0.16, 0.006); medal.scale.setScalar(0.001);
+    medal.position.set(-1.06, -0.12, 0.006); medal.scale.setScalar(MEDAL_S);
     this.medal = medal;
-    const nameP = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: nameTex(info), transparent: true, opacity: 0, depthWrite: false }));
-    nameP.position.z = 0.005; nameP.visible = false;
-    this.nameP = nameP;
-    // 덮개(접힌 종이) — 아래 가장자리를 축으로 펼쳐진다
-    const pivot = new THREE.Group(); pivot.position.set(0, -H / 2, 0.014);
-    const fg = new THREE.PlaneGeometry(W, H, 1, 24), bg = new THREE.PlaneGeometry(W, H, 1, 24);
-    const front = new THREE.Mesh(fg, mat(coverTex(info))); front.position.y = H / 2;
-    const inner = new THREE.Mesh(bg, mat(flapInnerTex(info, info.img))); inner.position.y = H / 2; inner.rotation.x = Math.PI;
-    pivot.add(front, inner);
-    this.flap = { pivot, fg, bg, f0: fg.attributes.position.array.slice(), b0: bg.attributes.position.array.slice(), angle: 0 };
-    // 뜯는 띠
-    const sg = new THREE.PlaneGeometry(L, HS, 170, 1);
-    const sm = new THREE.MeshStandardMaterial({ map: stripTex(), roughness: 0.75, side: THREE.DoubleSide, transparent: true, alphaTest: 0.4 });
+    // 겉종이(통째로 뜯김)
+    const sg = new THREE.PlaneGeometry(L, H, 170, 1);
+    const sm = new THREE.MeshStandardMaterial({ map: coverStripTex(info), roughness: 0.8, side: THREE.DoubleSide, transparent: true, alphaTest: 0.4 });
     const strip = new THREE.Mesh(sg, sm);
-    strip.position.set(-TAB / 2, STRIP_Y, 0.03);
+    strip.position.set(-TAB / 2, 0, 0.03);
     this.strip = { mesh: strip, geo: sg, x0: Float32Array.from({ length: sg.attributes.position.count }, (_, i) => sg.attributes.position.getX(i) + L / 2), s: 0, target: 0, crack: 0.1 };
     // 그림자처럼 받쳐 주는 판
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, H * 1.5), new THREE.MeshBasicMaterial({ map: glowTex('rgba(0,0,0,0.55)', 'rgba(0,0,0,0.25)'), transparent: true, depthWrite: false }));
     shadow.position.set(0.1, -0.15, -0.3);
-    const card = new THREE.Group(); card.add(shadow, back, base, nameP, medal, pivot, strip);
+    const card = new THREE.Group(); card.add(shadow, back, base, medal, strip);
     this.card = card;
     this.root.add(card); this.parts.push(card);
-    this.applyStrip(0); this.applyFlap(0);
+    this.applyStrip(0);
 
     // 들어오는 움직임
     this.stage = 'enter'; this.hooks.onStage?.('enter');
@@ -359,26 +320,6 @@ export class TearScene {
     pos.needsUpdate = true; geo.computeVertexNormals();
   }
 
-  // ── 덮개 각도(0=닫힘, π=다 펼침). 위쪽이 조금 휘어 종이 느낌 ──
-  applyFlap(a) {
-    const f = this.flap; f.angle = a;
-    f.pivot.rotation.x = -a;
-    const bend = 0.32 * Math.sin(a);
-    const pf = f.fg.attributes.position, pb = f.bg.attributes.position;
-    for (let i = 0; i < pf.count; i++) {
-      const v = (f.f0[i * 3 + 1] + H / 2) / H;
-      pf.setZ(i, bend * v * v);
-      const vb = (-f.b0[i * 3 + 1] + H / 2) / H;   // 뒤판은 위아래가 뒤집혀 있다
-      pb.setZ(i, -bend * vb * vb);
-    }
-    pf.needsUpdate = true; pb.needsUpdate = true; f.fg.computeVertexNormals(); f.bg.computeVertexNormals();
-    const k = easeInOut(a / Math.PI);
-    if (!this.focused) {
-      this.root.position.y = (H / 2) * k;
-      this.camera.position.z = this.zClosed + (this.zOpen - this.zClosed) * k;
-    }
-  }
-
   // 화면 좌표 → 카드 위 좌표(z=0 평면)
   toCard(e) {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -394,14 +335,13 @@ export class TearScene {
     return { x: (v.x + 1) / 2 * this.vw, y: (1 - v.y) / 2 * this.vh };
   }
   hintPath() {
-    if (this.stage === 'tear') { const a = this.toScreen(LEFT + TAB * 0.5 + this.strip.s, STRIP_Y), b = this.toScreen(W / 2, STRIP_Y); return { x: a.x, y: a.y, dx: b.x - a.x, dy: 0 }; }
-    if (this.stage === 'open') { const a = this.toScreen(0, H / 2 - 0.15), b = this.toScreen(0, -H / 2 - 0.4); return { x: a.x, y: a.y, dx: 0, dy: b.y - a.y }; }
+    if (this.stage === 'tear') { const a = this.toScreen(LEFT + TAB * 0.5 + this.strip.s, 0), b = this.toScreen(W / 2, 0); return { x: a.x, y: a.y, dx: b.x - a.x, dy: 0 }; }
     return null;
   }
 
   down(e) {
     this.renderer.domElement.setPointerCapture?.(e.pointerId);
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), a0: this.flap?.angle || 0 };
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
     this.idleSince = performance.now();
     if (this.stage === 'tear') { sfx.tearStart(); this.move(e); }
   }
@@ -412,54 +352,30 @@ export class TearScene {
       const p = this.toCard(e); if (!p) return;
       const dx = this.drag.lx == null ? 0 : Math.max(0, p.x - this.drag.lx); this.drag.lx = p.x;
       this.strip.target = clamp(Math.max(this.strip.target + dx, p.x - LEFT - TAB * 0.35), 0, L);
-    } else if (this.stage === 'open') {
-      const top = this.toScreen(0, H / 2), bot = this.toScreen(0, -H / 2);
-      const hpx = Math.max(60, bot.y - top.y);
-      const a = clamp(this.drag.a0 + ((e.clientY - this.drag.y) / (hpx * 1.15)) * Math.PI, 0, Math.PI);
-      if (a > 0.02 && !this.flapSound) { this.flapSound = true; sfx.flap(); }
-      this.applyFlap(a);
     }
   }
   up(e) {
     if (!this.drag || e.pointerId !== this.drag.id) return;
-    const d = this.drag; this.drag = null;
+    this.drag = null;
     if (this.stage === 'tear') { sfx.tearSpeed(0); if (this.strip.target > L * 0.8) this.strip.target = L; }
-    if (this.stage === 'open') {
-      const tap = Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.t < 400;
-      if (tap || this.flap.angle > Math.PI * 0.3) this.openAll();
-      else { const a0 = this.flap.angle; this.tween(0.3, (k) => this.applyFlap(a0 * (1 - k))); this.flapSound = false; }
-    }
   }
 
+  // 겉종이가 다 뜯기면 날려 보내고 메달을 돌린다
   async rip() {
     this.stage = 'rip'; this.hooks.onStage?.('rip');
     sfx.tearStop(); sfx.rip(); setTimeout(() => sfx.whoosh(), 120);
     const m = this.strip.mesh; m.material.alphaTest = 0; m.material.transparent = true;
     const p0 = m.position.clone();
-    await this.tween(0.75, (k) => {
-      m.position.set(p0.x + 2.6 * k, p0.y + 1.9 * k - 0.4 * k * k, p0.z + 1.2 * k);
-      m.rotation.set(0.9 * k, 0.7 * k, -1.4 * k); m.material.opacity = 1 - k * k;
+    await this.tween(0.6, (k) => {
+      m.position.set(p0.x + 2.6 * k, p0.y + 1.6 * k - 0.4 * k * k, p0.z + 1.2 * k);
+      m.rotation.set(0.9 * k, 0.7 * k, -1.2 * k); m.material.opacity = 1 - k * k;
     }, (k) => k);
     m.visible = false;
-    this.stage = 'open'; this.hooks.onStage?.('open');
-    this.idleSince = performance.now();
-  }
-
-  async openAll() {
-    if (this.stage !== 'open') return;
-    this.stage = 'opening'; this.hooks.onStage?.('opening');
-    if (!this.flapSound) sfx.flap();
-    const a0 = this.flap.angle;
-    await this.tween(0.55 * (1 - a0 / Math.PI) + 0.15, (k) => this.applyFlap(a0 + (Math.PI - a0) * k), easeOut);
-    this.applyFlap(Math.PI);
     this.stage = 'reveal'; this.hooks.onStage?.('reveal');
-    // 메달이 톡 튀어나오며 한 바퀴
-    const m = this.medal;
+    const md = this.medal;
     sfx.pick();
-    await this.tween(0.85, (k) => { m.scale.setScalar(Math.max(0.001, easeBack(k) * 1.0)); m.rotation.y = (1 - easeOut(k)) * Math.PI * 2; m.position.z = 0.006 + Math.sin(k * Math.PI) * 0.4; });
-    m.rotation.y = 0; m.scale.setScalar(1); m.position.z = 0.006;
-    const n = this.nameP;
-    if (n) { n.visible = true; await this.tween(0.35, (k) => { n.material.opacity = k; n.position.y = -0.08 * (1 - k); }); n.material.opacity = 1; n.position.y = 0; }
+    await this.tween(0.85, (k) => { md.rotation.y = (1 - easeOut(k)) * Math.PI * 2; md.position.z = 0.006 + Math.sin(k * Math.PI) * 0.4; md.scale.setScalar(MEDAL_S * (1 + 0.25 * Math.sin(k * Math.PI))); });
+    md.rotation.y = 0; md.scale.setScalar(MEDAL_S); md.position.z = 0.006;
     this.stage = 'done';
     this._revealed?.();
   }
@@ -469,9 +385,9 @@ export class TearScene {
     this.focused = true;
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const z = this.camera.position.z, vh = 2 * z * t, vw = vh * this.camera.aspect;
-    const s = Math.min(1, (frac * vh * 0.9) / (2 * H), (vw * 0.9) / W);
+    const s = Math.min(1.25, (frac * vh * 0.9) / H, (vw * 0.9) / W);
     const yc = vh / 2 - (frac * vh) / 2;
-    const y0 = this.root.position.y, s0 = this.root.scale.x, y1 = yc + (H / 2) * s;
+    const y0 = this.root.position.y, s0 = this.root.scale.x, y1 = yc;
     return this.tween(0.7, (k) => { this.root.position.y = y0 + (y1 - y0) * k; this.root.scale.setScalar(s0 + (s - s0) * k); }, easeInOut);
   }
 
@@ -598,8 +514,8 @@ export class TearScene {
       if (st.s >= L - 0.001) this.rip();
     }
     // 가만히 있을 때 카드가 살짝 숨 쉬듯
-    if (this.card && (this.stage === 'tear' || this.stage === 'open')) {
-      const tt = now / 1000; const tilt = this.stage === 'tear' ? 1 : 0.5; this.card.rotation.x = -0.22 * tilt + Math.sin(tt * 0.9) * 0.03; this.card.rotation.y = 0.16 * tilt + Math.sin(tt * 0.7) * 0.04;
+    if (this.card && this.stage === 'tear') {
+      const tt = now / 1000; const tilt = 1; this.card.rotation.x = -0.22 * tilt + Math.sin(tt * 0.9) * 0.03; this.card.rotation.y = 0.16 * tilt + Math.sin(tt * 0.7) * 0.04;
     } else if (this.card && this.stage === 'done') {
       const tt = now / 1000; this.card.rotation.y = Math.sin(tt * 0.8) * 0.06; this.card.rotation.x *= 0.95;
     }
