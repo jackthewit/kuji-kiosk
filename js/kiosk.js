@@ -302,7 +302,7 @@ async function draw(slot, random) {
   else { el = t.board.querySelector(`.tk[data-slot="${slot}"]`); el?.classList.add('chosen'); }
   let res;
   try {
-    res = await rpc('kj_draw', { p_ev: S.ev, p_slot: slot, p_pin: session.pin || null, p_sv: session.sv || null }, { tries: 1, timeout: 12000 });
+    res = await rpc('kj_draw', { p_ev: S.ev, p_slot: slot, p_pin: session.pin || null, p_sv: session.sv || null }, { tries: 1, timeout: AUTO ? 7000 : 12000 });
   } catch {
     rl?.cancel(); el?.classList.remove('chosen'); busy = false; t.board.classList.remove('busy'); $('#randomBtn').disabled = false;
     toast('인터넷이 불안정해요. 잠시 뒤 다시 눌러 주세요.'); return;
@@ -414,12 +414,20 @@ setInterval(() => {
 
 // 왼쪽 위 모서리를 2초 누르면 처음 화면(스태프용 비상 탈출)
 // 첫 화면에서 6초 누르면 관리자 화면(같은 창 — 홈 화면 앱 안에서 같은 저장 공간을 쓰도록)
-let cornerT = 0, adminT = 0;
-$('#corner').addEventListener('pointerdown', () => {
+// 왼쪽 위 모서리: 2초 누르면 처음 화면, 6초 누르면 관리자 화면. 아이패드에서 길게 누르기가 잘 안 되면 빠르게 5번 톡톡 눌러도 관리자 화면.
+let cornerT = 0, adminT = 0, taps = [];
+const goAdmin = () => { location.href = 'admin.html' + (EV ? '?e=' + encodeURIComponent(EV) : ''); };
+const cornerOff = () => { clearTimeout(cornerT); clearTimeout(adminT); };
+$('#corner').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const now = Date.now(); taps = taps.filter((x) => now - x < 3000); taps.push(now);
+  if (taps.length >= 5) { taps = []; return goAdmin(); }
+  cornerOff();
   cornerT = setTimeout(() => { if (screen !== 'home') { home(); toast('처음 화면으로 돌아왔어요.'); } }, 2000);
-  adminT = setTimeout(() => { location.href = 'admin.html' + (EV ? '?e=' + encodeURIComponent(EV) : ''); }, 6000);
+  adminT = setTimeout(goAdmin, 6000);
 });
-['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('#corner').addEventListener(ev, () => { clearTimeout(cornerT); clearTimeout(adminT); }));
+['pointerup', 'touchend', 'mouseup'].forEach((ev) => $('#corner').addEventListener(ev, cornerOff));
+$('#corner').addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ── 새 판이 올라오면 첫 화면에서 쉬는 틈에 스스로 새로 고침 ──
 async function checkVersion() {

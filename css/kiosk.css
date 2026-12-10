@@ -240,7 +240,7 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 .toast.on { transform: translate(-50%, 0); }
 .offline { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 70; padding: 8px 18px; border-radius: 999px; background: #ffcc33; color: #3a2a00; font-weight: 800; font-size: 14px; display: none; }
 .offline.on { display: block; }
-.corner { position: fixed; left: 0; top: 0; width: 70px; height: 70px; z-index: 60; }
+.corner { position: fixed; left: 0; top: 0; width: 80px; height: 80px; z-index: 60; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .demo-badge { position: fixed; right: 8px; bottom: 8px; z-index: 60; padding: 4px 10px; border-radius: 999px; background: rgba(255, 204, 51, 0.9); color: #3a2a00; font-size: 12px; font-weight: 800; display: none; pointer-events: none; }
 .demo-badge.on { display: block; }
 .fallback-reveal { position: absolute; inset: 0; display: grid; place-items: center; }

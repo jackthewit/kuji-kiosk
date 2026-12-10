@@ -31,13 +31,14 @@ function markDirty() { if (!dirty) { dirty = true; try { localStorage.setItem('k
 export const EV = (Q.get('e') || '').trim().toLowerCase();
 
 // 서버 함수 부르기. 현장 인터넷이 잠깐 끊겨도 한 번 더 시도한다(retry=false면 한 번만 — 뽑기처럼 두 번 하면 안 되는 일).
-class NetError extends Error {}
+class NetError extends Error { constructor(m, sent) { super(m); this.sent = sent; } }   // sent: 서버에 들어갔을 수도 있음
 // 시험용: 이 컴퓨터(localhost)에서만 kj:srv 로 가짜 서버 주소를 줄 수 있다.
 let SRV = CONFIG.SUPABASE_URL;
 try { if (HERE && localStorage.getItem('kj:srv')) SRV = localStorage.getItem('kj:srv'); } catch { /* */ }
 async function serverRpc(fn, args, { tries = 2, timeout = 9000 } = {}) {
   for (let i = 0; ; i++) {
     try {
+      if (AUTO && navigator.onLine === false) throw new NetError('인터넷이 꺼져 있어요', false);
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), timeout);
       let r;
@@ -48,7 +49,7 @@ async function serverRpc(fn, args, { tries = 2, timeout = 9000 } = {}) {
           body: JSON.stringify(args || {}),
           signal: ctl.signal,
         });
-      } catch (e) { throw new NetError(e.name === 'AbortError' ? '서버 응답이 늦어요' : '인터넷에 닿지 못했어요'); }
+      } catch (e) { throw e.name === 'AbortError' ? new NetError('서버 응답이 늦어요', true) : new NetError('인터넷에 닿지 못했어요', false); }
       finally { clearTimeout(timer); }
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.message || `서버 응답 ${r.status}`);
@@ -73,8 +74,8 @@ export async function rpc(fn, args, opts = {}) {
     } catch (e) {
       if (!(e instanceof NetError)) throw e;
       setDown(true);
-      // 읽기·만족도는 바로 이 기기 사본으로. 뽑기는 서버에 들어갔을 수도 있으니 실패로 돌려 다시 누르게 한다.
-      if (fn === 'kj_draw') throw e;
+      // 읽기·만족도는 바로 이 기기 사본으로. 뽑기는 응답이 늦었을 때만(서버에 들어갔을 수도 있어서) 다시 누르게 한다.
+      if (fn === 'kj_draw' && e.sent) throw e;
       return rpc(fn, args, opts);
     }
   }
