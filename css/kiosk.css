@@ -81,6 +81,7 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 .prize .left small { display: block; font-size: clamp(9px, 1.2vmin, 13px); color: #6c6390; font-weight: 700; }
 .prize .left b { font-size: clamp(20px, 3.4vmin, 38px); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
 .prize.out { filter: grayscale(1); opacity: 0.55; }
+.prize .left b i { font-style: normal; font-size: 0.62em; font-weight: 800; opacity: 0.7; margin-left: 2px; }
 .prize.out .left b::after { content: " 소진"; font-size: 0.5em; }
 .prize.last { background: linear-gradient(120deg, #fff 0%, #ffe9f3 55%, #ffd1e6 100%); }
 

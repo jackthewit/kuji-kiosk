@@ -140,7 +140,7 @@ function renderHome() {
       <div class="pic${p.img ? '' : ' none'}">${p.img ? '' : '🎁'}${medalHtml(p)}</div>
       <div class="info">
         <div><div class="ev">${esc(S.name)}</div><div class="nm">${esc(p.name || gradeLabel(p.grade))}</div></div>
-        <div class="left"><small>${p.last ? '마지막 한 장을 뽑은 분께' : '잔여량'}</small><b>${p.last ? '' : lft}</b></div>
+        <div class="left"><small>${p.last ? '마지막 한 장을 뽑은 분께' : '잔여 / 총수량'}</small><b>${p.last ? '' : `${lft}<i>/${p.qty}</i>`}</b></div>
       </div></div>`;
   }).join('');
   for (const p of ps) if (p.img) prizeImg(p.id, p.iv).then((url) => {

@@ -410,7 +410,8 @@ function offlineCard() {
         : '<p><b>지금 온라인</b>이에요. 뽑기는 서버에 저장되고, 이 아이패드 사본도 1분마다·뽑을 때마다 맞춰져요. 인터넷이 끊기면 알아서 오프라인으로 바뀌어요.</p>';
     return `<div class="card" style="margin-top:14px;max-width:640px"><h3>자동 모드 <span class="pill ${i.local ? 'warn' : 'on'}">${i.local ? '오프라인' : '온라인'}</span></h3>
       ${state}
-      <div class="row" style="margin-top:10px"><button class="btn" data-goon>자동 모드 끄기(서버로만)</button></div></div>`;
+      ${i.dirty ? '<div class="row" style="margin-top:10px"><button class="btn" data-goon>행사 끝: 서버로 돌아가기</button></div><p class="hint">행사가 끝나고 CSV를 받아 둔 뒤에만 누르세요. 이 아이패드의 오프라인 기록은 서버 내용으로 덮어써져요.</p>'
+        : localStorage.getItem('kj:mode') === 'auto' ? '<div class="row" style="margin-top:10px"><button class="btn" data-goon>저장한 비밀번호 지우기</button></div>' : ''}</div>`;
   }
   if (OFFLINE) return `<div class="card" style="margin-top:14px;max-width:640px"><h3>오프라인 모드 <span class="pill warn">켜짐</span></h3>
     <p>이 아이패드는 지금 <b>인터넷 없이</b> 돌아가요. 뽑기 기록·만족도는 <b>이 아이패드 안에만</b> 저장돼요(서버로 보내지지 않음).</p>
@@ -454,9 +455,9 @@ async function goOffline(btn) {
 function goOnline() {
   const dirty = localStorage.getItem('kj:dirty') === '1' || (OFFLINE && !AUTO);
   if (!confirm(dirty
-    ? '정말 서버로만 돌아갈까요?\n\n⚠ 이 아이패드에서 오프라인으로 뽑은 기록은 서버에 없어요. 돌아가면 화면의 남은 수량·카드가 그 뽑기 전 상태로 보여요(경품이 두 번 나갈 수 있어요).\n· 기록은 이 아이패드에 남아 있어요. 먼저 CSV로 받아 두세요.'
+    ? '정말 서버로 돌아갈까요?\n\n⚠ 이 아이패드에서 오프라인으로 뽑은 기록은 서버에 없어요. 돌아가면 화면의 남은 수량·카드가 그 뽑기 전 상태로 보이고(경품이 두 번 나갈 수 있어요), 이 아이패드의 오프라인 기록도 서버 내용으로 덮어써져요.\n· 먼저 「뽑기 기록」·「만족도」에서 CSV로 받아 두세요.'
     : '자동 모드를 끄고 서버로만 돌릴까요?\n\n· 저장해 둔 비밀번호도 이 기기에서 지워요.')) return;
-  ['kj:mode', 'kj:pw', 'kj:auto-ev'].forEach((k) => localStorage.removeItem(k));
+  ['kj:mode', 'kj:pw', 'kj:auto-ev', 'kj:dirty'].forEach((k) => localStorage.removeItem(k));
   location.href = kioskUrl(EV);
 }
 

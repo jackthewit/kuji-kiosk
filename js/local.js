@@ -3,8 +3,9 @@
 import { DEFAULT_CFG, DEFAULT_PRIZES } from './defaults.js';
 
 // 오프라인 모드면 내려받은 실제 행사(kj:off), 아니면 체험용(kj:demo)
-const KEY = (() => { try { return ['off', 'auto'].includes(localStorage.getItem('kj:mode')) && !/[?&]demo=1/.test(globalThis.location?.search || '') ? 'kj:off' : 'kj:demo'; } catch { return 'kj:demo'; } })();
+let KEY = (() => { try { return ['off', 'auto'].includes(localStorage.getItem('kj:mode')) && !/[?&]demo=1/.test(globalThis.location?.search || '') ? 'kj:off' : 'kj:demo'; } catch { return 'kj:demo'; } })();
 const DEMO_PW = 'demo';
+export const useLocalKey = (k) => { KEY = k; };   // store.js가 자동 모드일 때 'kj:off'로
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(16).slice(2) + Date.now().toString(16));
 const sha = async (s) => {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s || ''));

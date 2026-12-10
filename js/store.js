@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { localRpc } from './local.js';
+import { localRpc, useLocalKey } from './local.js';
 
 // 이 컴퓨터에서 미리 보기(localhost)로 열면 늘 체험 모드다 — 시험·연습이 실제 기록을 건드리지 않게.
 // 이 컴퓨터에서 실서버를 보려면 localStorage 'kj:live' 를 '1' 로 둔다. 배포 주소에서 ?demo=1 을 붙이면 체험 모드.
@@ -13,13 +13,21 @@ const HAS_SERVER = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 //   이 기기에서 한 번이라도 오프라인으로 뽑으면(kj:dirty) 그날은 계속 이 기기 사본으로 간다 — 서버로 돌아가면 그 뽑기가 빠진 채(리셋처럼) 보이니까.
 //   인터넷이 될 때는 1분마다, 그리고 뽑을 때마다 서버 내용으로 사본을 새로 맞춘다(관리자 비밀번호 kj:pw 가 이 기기에 저장됨).
 // 오프라인 모드(kj:mode=off, 예전 방식): 늘 이 기기 사본으로만.
-export const AUTO = mode === 'auto' && HAS_SERVER && !DEMO;
+// 배포된 키오스크 화면은 버튼을 누르지 않아도 늘 자동 모드(공개 자료로 사본을 맞춘다).
+// 관리자 화면은 이 기기에 사본이 있을 때만(= 이 기기가 키오스크로 쓰인 적이 있을 때).
+let hasCopy0 = false;
+try { hasCopy0 = !!localStorage.getItem('kj:off'); } catch { /* */ }
+const IS_KIOSK = !/admin\.html$/.test(location.pathname);
+export const AUTO = HAS_SERVER && !DEMO && mode !== 'off' && (mode === 'auto' || ((!HERE || forced) && (IS_KIOSK || hasCopy0)));
 export const OFFLINE = (mode === 'off' || AUTO) && !DEMO;     // 이 기기에 사본이 있는 모드
+if (OFFLINE) useLocalKey('kj:off');
 export const LIVE = !OFFLINE && HAS_SERVER && (!HERE || forced) && !DEMO;
 let dirty = false, down = false;
 try { dirty = localStorage.getItem('kj:dirty') === '1'; } catch { /* */ }
 // 지금 이 기기 사본으로 돌고 있는지
-export const isLocal = () => !LIVE && !(AUTO && !dirty && !down);
+const hasCopy = () => { try { return !!localStorage.getItem('kj:off'); } catch { return false; } };
+// 자동 모드에서도 사본이 아직 없으면(처음 켠 기기) 서버로만
+export const isLocal = () => !LIVE && !(AUTO && (!hasCopy() || (!dirty && !down)));
 export const autoInfo = () => ({ auto: AUTO, dirty, down, local: isLocal() });
 const listeners = new Set();
 export const onModeChange = (f) => listeners.add(f);
@@ -53,6 +61,8 @@ async function serverRpc(fn, args, { tries = 2, timeout = 9000 } = {}) {
       finally { clearTimeout(timer); }
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.message || `서버 응답 ${r.status}`);
+      // 관리자 비밀번호가 맞으면 그 sha256만 기억 — 인터넷이 끊겼을 때 이 기기에서 관리자 화면에 들어가려고
+      if (fn === 'kj_admin' && j?.ok && args?.p_pw) sha256(args.p_pw).then((h) => { try { localStorage.setItem('kj:pwhash', h); } catch { /* */ } });
       return j;
     } catch (e) {
       if (i >= tries - 1) throw e;
@@ -74,6 +84,7 @@ export async function rpc(fn, args, opts = {}) {
     } catch (e) {
       if (!(e instanceof NetError)) throw e;
       setDown(true);
+      if (!hasCopy()) throw e;
       // 읽기·만족도는 바로 이 기기 사본으로. 뽑기는 응답이 늦었을 때만(서버에 들어갔을 수도 있어서) 다시 누르게 한다.
       if (fn === 'kj_draw' && e.sent) throw e;
       return rpc(fn, args, opts);
@@ -120,6 +131,32 @@ export async function buildLocal(pw, ev, progress = () => {}) {
     events: [{ id: ev, name: st.name, sub: st.sub, open: st.open, cfg: st.cfg, rev: st.rev || 1, created_at: now, del_at: null }],
     prizes, draws, surveys: old?.surveys || [] };
 }
+// 비밀번호 없이 공개 자료(kj_pub·kj_img)만으로 사본 만들기. 뽑기 기록은 칸·등급·개수만 맞춘다.
+export async function buildPublic(ev, progress = () => {}) {
+  const r = await serverRpc('kj_pub', { p_ev: ev || null, p_rev: 0 }, { tries: 1, timeout: 9000 });
+  if (!r?.ok || !r.state) throw new Error(r?.err || '서버 자료를 받지 못했어요.');
+  const st = r.state, id = st.ev, now = Date.now(), old = readOff(), prizes = [];
+  for (const [i, p] of st.prizes.entries()) {
+    const prev = old?.prizes?.find((x) => x.id === p.id);
+    let img = null;
+    if (p.img) {
+      if (prev && prev.iv === p.iv && prev.img) img = prev.img;
+      else { progress(i + 1, st.prizes.length); const raw = await serverRpc('kj_img', { p_id: p.id }, { timeout: 20000 }); img = raw ? await squeeze(raw) : null; }
+    }
+    prizes.push({ id: p.id, ev: id, grade: p.grade, name: p.name, qty: p.qty, ord: p.ord, tier: p.tier, last: p.last, img, iv: p.iv, del: false, created_at: now + i });
+  }
+  const draws = []; let no = 0;
+  const mk = (kind, slot, pz, grade) => draws.push({ id: `pub-${++no}`, ev: id, no, kind, slot, prize: pz?.id || null, grade, pname: pz?.name || grade,
+    at: now, void: false, void_at: null, vbatch: null, got: false, got_at: null, sv: null });
+  for (const [slot, grade] of st.opened || []) mk('n', slot, st.prizes.find((p) => p.grade === grade && !p.last), grade);
+  for (const p of st.prizes.filter((x) => x.last)) for (let k = 0; k < p.used; k++) mk('last', null, p, p.grade);
+  let pwh = '';
+  try { pwh = localStorage.getItem('kj:pwhash') || ''; } catch { /* */ }
+  const cfg = { ...(st.cfg || {}) }; delete cfg.hasPin;
+  return { meta: { pw_hash: pwh || old?.meta?.pw_hash || 'none', fails: 0, lock_until: 0, cur: id },
+    events: [{ id, name: st.name, sub: st.sub, open: st.open, cfg, rev: st.rev || 1, created_at: now, del_at: null }],
+    prizes, draws, surveys: old?.surveys || [] };
+}
 let refreshing = null;
 export function refreshLocal() {
   if (!AUTO || dirty) return Promise.resolve(false);
@@ -127,8 +164,9 @@ export function refreshLocal() {
   refreshing = (async () => {
     let pw = '', ev = '';
     try { pw = localStorage.getItem('kj:pw') || ''; ev = localStorage.getItem('kj:auto-ev') || ''; } catch { /* */ }
-    if (!pw || !ev) return false;
-    const db = await buildLocal(pw, ev);
+    if (!pw && EV) ev = EV;
+    const db = pw && ev ? await buildLocal(pw, ev) : await buildPublic(ev);
+    try { localStorage.setItem('kj:auto-ev', db.events[0].id); } catch { /* */ }
     if (dirty) return false;                    // 받는 사이에 이 기기에서 뽑았으면 덮어쓰지 않는다
     localStorage.setItem('kj:off', JSON.stringify(db));
     setDown(false);
