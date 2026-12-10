@@ -1,5 +1,5 @@
 // 쿠지 키오스크(아이패드·컴퓨터). 켜 둔 채로 두면 서버 상태를 계속 받아 화면을 갱신한다.
-import { rpc, prizeImg, LIVE, OFFLINE, EV } from './store.js';
+import { rpc, prizeImg, LIVE, OFFLINE, AUTO, EV, autoInfo, onModeChange } from './store.js';
 import { cfgOf, gradeLabel } from './defaults.js';
 import { $, $$, esc, sleep, qrSvg } from './util.js';
 import { sfx, unlock, setSound } from './sound.js';
@@ -14,8 +14,14 @@ let scene = null, result = null, fails = 0, homeSig = '', misSig = '';
 let VERSION = null;
 
 const t = { evName: $('#evName'), evSub: $('#evSub'), cnt: $('#cnt'), list: $('#prizeList'), start: $('#startBtn'), board: $('#board') };
-if (!LIVE) $('#demoBadge').classList.add('on');
-if (OFFLINE) $('#demoBadge').textContent = '오프라인';
+// 배지: 체험 모드 / 오프라인(이 기기 사본으로 도는 중). 자동 모드에서 서버로 돌 때는 숨김.
+function badge() {
+  const i = autoInfo();
+  $('#demoBadge').classList.toggle('on', !LIVE && !(AUTO && !i.local));
+  if (OFFLINE) $('#demoBadge').textContent = '오프라인';
+}
+badge();
+onModeChange(() => { badge(); rev = 0; poll(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ── 공통 ──
